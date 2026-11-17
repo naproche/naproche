@@ -139,8 +139,8 @@ mainTerminal initInstrs mbFileArg = do
 choice :: [Bytes] -> Bytes
 choice = enclose "(" ")" . space_implode "|"
 
-option :: Bytes -> Bytes
-option = enclose "[" "]"
+opt :: Bytes -> Bytes
+opt = enclose "[" "]"
 
 
 file_var :: Bytes
@@ -153,11 +153,11 @@ options_var = "OPTIONS"
 file_ext_values :: Bytes
 file_ext_values = choice [".ftl", ".ftl.tex", ".ftl.en.tex"]
 
-flag_values :: Bytes
-flag_values = choice [Param.print_flag True, Param.print_flag False]
+bool_values :: Bytes
+bool_values = choice [Param.print_flag True, Param.print_flag False]
 
-limit_values :: Bytes
-limit_values = "any non-zero integer"
+nat_values :: Bytes
+nat_values = "any non-zero integer"
 
 mode_values :: Bytes
 mode_values = choice $ map fst mode_args
@@ -171,11 +171,11 @@ prover_values = choice $ map Prover.get_name Prover.list
 
 usageHeader :: Bytes
 usageHeader =
-    "Usage: Naproche " <> options_var <> " " <> option file_var <> "\n\n" <>
+    "Usage: Naproche " <> options_var <> " " <> opt file_var <> "\n\n" <>
     "  " <> file_var <> " can be a file with extension " <> file_ext_values <> ";\n" <>
     "  an absent " <> file_var <> " argument refers to stdin.\n\n" <>
-    "  - " <> flag_var <> " can be " <> flag_values <> ".\n" <>
-    "  - " <> limit_var <> " can be " <> limit_values <> ".\n" <>
+    "  - " <> bool_var <> " can be " <> bool_values <> ".\n" <>
+    "  - " <> nat_var <> " can be " <> nat_values <> ".\n" <>
     "  - " <> mode_var <> " can be " <> mode_values <> ".\n" <>
     "  - " <> dialect_var <> " can be " <> dialect_values <> ".\n" <>
     "  - " <> prover_var <> " can be " <> prover_values <> ".\n\n" <>
@@ -368,69 +368,76 @@ readArgs args = do
         | ".ftl" `Bytes.isSuffixOf` fileName = return Ftl_Dialect
         | otherwise = Program.error $ "Invalid file name extension " <> quote fileName
 
-optParam :: [Char] -> Param.T a -> GetOpt.ArgDescr b -> String -> GetOpt.OptDescr b
-optParam chars p = GetOpt.Option chars [name | not (null name)]
-  where name = make_string $ Param.name p
+argument :: Maybe Char -> Param.T a -> GetOpt.ArgDescr b -> String -> GetOpt.OptDescr b
+argument mbChar param = GetOpt.Option short [long]
+  where
+    long = make_string $ Param.name param
+    short = case mbChar of
+      Nothing -> []
+      Just char -> [char]
 
-optSwitch :: [Char] -> Param.T Bool -> GetOpt.OptDescr Instr
-optSwitch chars p = optParam chars p arg s
-  where arg = GetOpt.NoArg (SetBool p True)
-        s = make_string (Param.description p)
+switch :: Maybe Char -> Param.T Bool -> GetOpt.OptDescr Instr
+switch mbChar param = argument mbChar param arg descr
+  where
+    arg = GetOpt.NoArg (SetBool param True)
+    descr = make_string $ Param.description param
 
-optArgument :: (Param.T a -> a -> Instr) -> Bytes -> [Char] -> Param.T a -> GetOpt.OptDescr Instr
-optArgument setter var chars p = optParam chars p arg s
-  where arg = GetOpt.ReqArg (setter p . Param.parse p . make_bytes) (make_string var)
-        s = make_string $ Param.description_default p
+option :: (Param.T a -> a -> Instr) -> Bytes -> Maybe Char -> Param.T a -> GetOpt.OptDescr Instr
+option setter metaVar mbChar param = argument mbChar param arg descr
+  where
+    arg = GetOpt.ReqArg (setter param . Param.parse param . make_bytes) (make_string metaVar)
+    descr = make_string $ Param.description_default param
 
-optFlag :: [Char] -> Param.T Bool -> GetOpt.OptDescr Instr
-optFlag = optArgument SetBool flag_var
+boolOption :: Maybe Char -> Param.T Bool -> GetOpt.OptDescr Instr
+boolOption = option SetBool bool_var
 
-optNat :: [Char] -> Param.T Int -> GetOpt.OptDescr Instr
-optNat = optArgument SetInt limit_var
+intOption :: Maybe Char -> Param.T Int -> GetOpt.OptDescr Instr
+intOption = option SetInt nat_var
 
-optMode :: [Char] -> Param.T Mode -> GetOpt.OptDescr Instr
-optMode = optArgument SetMode mode_var
+modeOption :: Maybe Char -> Param.T Mode -> GetOpt.OptDescr Instr
+modeOption = option SetMode mode_var
 
-optDialect :: [Char] -> Param.T Dialect -> GetOpt.OptDescr Instr
-optDialect = optArgument SetDialect dialect_var
+dialectOption :: Maybe Char -> Param.T Dialect -> GetOpt.OptDescr Instr
+dialectOption = option SetDialect dialect_var
 
-optProver :: [Char] -> Param.T Prover -> GetOpt.OptDescr Instr
-optProver = optArgument SetProver prover_var
+proverOption :: Maybe Char -> Param.T Prover -> GetOpt.OptDescr Instr
+proverOption = option SetProver prover_var
 
 options :: [GetOpt.OptDescr Instr]
 options = [
-  optSwitch "h" helpParam,
-  optSwitch "" serverParam,
-  optSwitch "q" quietParam,
-  optSwitch "v" verboseParam,
-  optMode "" modeParam,
-  optDialect "" dialectParam,
-  optProver "" proverParam,
-  optNat "t" timelimitParam,
-  optNat "m" memorylimitParam,
-  optNat "" depthlimitParam,
-  optNat "" checktimeParam,
-  optNat "" checkdepthParam,
-  optFlag "" translationParam,
-  optFlag "" proveParam,
-  optFlag "" checkParam,
-  optFlag "" symsignParam,
-  optFlag "" infoParam,
-  optFlag "" thesisParam,
-  optFlag "" filterParam,
-  optFlag "" skipfailParam,
-  optFlag "" flatParam,
-  optFlag "" printgoalParam,
-  optFlag "" printreasonParam,
-  optFlag "" printsectionParam,
-  optFlag "" printcheckParam,
-  optFlag "" printproverParam,
-  optFlag "" printunfoldParam,
-  optFlag "" printfulltaskParam,
-  optFlag "" printsimpParam,
-  optFlag "" printthesisParam,
-  optFlag "" unfoldlowParam,
-  optFlag "" unfoldParam,
-  optFlag "" unfoldsfParam,
-  optFlag "" unfoldlowsfParam,
-  optFlag "" dumpParam]
+    switch (Just 'h') helpParam,
+    switch Nothing serverParam,
+    switch (Just 'q') quietParam,
+    switch (Just 'v') verboseParam,
+    modeOption Nothing modeParam,
+    dialectOption Nothing dialectParam,
+    proverOption Nothing proverParam,
+    intOption (Just 't') timelimitParam,
+    intOption (Just 'm') memorylimitParam,
+    intOption Nothing depthlimitParam,
+    intOption Nothing checktimeParam,
+    intOption Nothing checkdepthParam,
+    boolOption Nothing translationParam,
+    boolOption Nothing proveParam,
+    boolOption Nothing checkParam,
+    boolOption Nothing symsignParam,
+    boolOption Nothing infoParam,
+    boolOption Nothing thesisParam,
+    boolOption Nothing filterParam,
+    boolOption Nothing skipfailParam,
+    boolOption Nothing flatParam,
+    boolOption Nothing printgoalParam,
+    boolOption Nothing printreasonParam,
+    boolOption Nothing printsectionParam,
+    boolOption Nothing printcheckParam,
+    boolOption Nothing printproverParam,
+    boolOption Nothing printunfoldParam,
+    boolOption Nothing printfulltaskParam,
+    boolOption Nothing printsimpParam,
+    boolOption Nothing printthesisParam,
+    boolOption Nothing unfoldlowParam,
+    boolOption Nothing unfoldParam,
+    boolOption Nothing unfoldsfParam,
+    boolOption Nothing unfoldlowsfParam,
+    boolOption Nothing dumpParam
+ ]

@@ -13,7 +13,7 @@ module SAD.Data.Instr (
   Dialect(..), Mode(..),
   getInstr, addInstr, dropInstr,
   mode_args, dialect_args,
-  flag_var, limit_var, mode_var, dialect_var, prover_var,
+  bool_var, nat_var, mode_var, dialect_var, prover_var,
   timelimitParam, memorylimitParam, depthlimitParam, checktimeParam, checkdepthParam,
   proveParam, checkParam, checkconsistencyParam, symsignParam, infoParam, thesisParam,
   filterParam, skipfailParam, flatParam, printgoalParam, printsectionParam, printcheckParam,
@@ -142,11 +142,11 @@ dropInstr _ _ = []
 
 -- Meta Variables
 
-flag_var :: Bytes
-flag_var = "FLAG"
+bool_var :: Bytes
+bool_var = "BOOL"
 
-limit_var :: Bytes
-limit_var = "N"
+nat_var :: Bytes
+nat_var = "NAT"
 
 mode_var :: Bytes
 mode_var = "MODE"
@@ -163,9 +163,9 @@ prover_var = "PROVER"
 textLimits :: [Param.T Int]
 timelimitParam, memorylimitParam, depthlimitParam, checktimeParam, checkdepthParam :: Param.T Int
 textLimits@[timelimitParam, memorylimitParam, depthlimitParam, checktimeParam, checkdepthParam] = [
-    Param.nat "timelimit" (limit_var <> " seconds per prover call") 3,
-    Param.nat "memorylimit" ("maximum " <> limit_var <> " MiB of memory usage per prover call") 2048,
-    Param.nat "depthlimit" (limit_var <> " reasoner loops per goal") 7,
+    Param.nat "timelimit" (nat_var <> " seconds per prover call") 3,
+    Param.nat "memorylimit" ("maximum " <> nat_var <> " MiB of memory usage per prover call") 2048,
+    Param.nat "depthlimit" (nat_var <> " reasoner loops per goal") 7,
     Param.nat "checktime" "timelimit for checker's tasks" 1,
     Param.nat "checkdepth" "depthlimit for checker's tasks" 3
   ]
