@@ -86,7 +86,9 @@ main = do
 mainTerminal :: [Instr] -> Maybe FilePath -> IO ()
 mainTerminal initInstrs mbFileArg = do
   if getInstr helpParam initInstrs
-    then Console.stdout usageInfo
+    then do
+      progName <- make_bytes <$> Environment.getProgName
+      Console.stdout $ usageInfo progName
     else do
       -- Initialize MESON and prover cache:
       mesonCache <- MESON.init_cache
@@ -132,57 +134,6 @@ mainTerminal initInstrs mbFileArg = do
           Console.stderr (make_bytes $ Exception.displayException err)
           return Process_Result.error_rc)
       Console.exit resultCode
-
-
--- * Usage Info (Temrminal)
-
-choice :: [Bytes] -> Bytes
-choice = enclose "(" ")" . space_implode "|"
-
-opt :: Bytes -> Bytes
-opt = enclose "[" "]"
-
-
-file_var :: Bytes
-file_var = "FILE"
-
-options_var :: Bytes
-options_var = "OPTIONS"
-
-
-file_ext_values :: Bytes
-file_ext_values = choice [".ftl", ".ftl.tex", ".ftl.en.tex"]
-
-bool_values :: Bytes
-bool_values = choice [Param.print_flag True, Param.print_flag False]
-
-nat_values :: Bytes
-nat_values = "any non-zero integer"
-
-mode_values :: Bytes
-mode_values = choice $ map fst mode_args
-
-dialect_values :: Bytes
-dialect_values = choice $ map fst dialect_args
-
-prover_values :: Bytes
-prover_values = choice $ map Prover.get_name Prover.list
-
-
-usageHeader :: Bytes
-usageHeader =
-    "Usage: Naproche " <> options_var <> " " <> opt file_var <> "\n\n" <>
-    "  " <> file_var <> " can be a file with extension " <> file_ext_values <> ";\n" <>
-    "  an absent " <> file_var <> " argument refers to stdin.\n\n" <>
-    "  - " <> bool_var <> " can be " <> bool_values <> ".\n" <>
-    "  - " <> nat_var <> " can be " <> nat_values <> ".\n" <>
-    "  - " <> mode_var <> " can be " <> mode_values <> ".\n" <>
-    "  - " <> dialect_var <> " can be " <> dialect_values <> ".\n" <>
-    "  - " <> prover_var <> " can be " <> prover_values <> ".\n\n" <>
-    "  " <> options_var <> " are:\n"
-
-usageInfo :: Bytes
-usageInfo = make_bytes $ GetOpt.usageInfo (make_string usageHeader) options
 
 
 -- * PIDE Mode
@@ -347,7 +298,37 @@ verifyInputText dialect mesonCache proverCache proofTexts = do
     else 1
 
 
--- * Arguments
+-- * Command Line Arguments
+
+usageHeader :: Bytes -> Bytes
+usageHeader progName =
+    "Usage: " <> progName <> " " <> opt options_var <> " " <> opt file_var <> "\n\n" <>
+    "  " <> "Run Naproche with " <> options_var <> " on " <> file_var <> ".\n\n" <>
+    "Arguments:\n\n" <>
+    "  " <> file_var <> " = " <> file_values <> "\n" <>
+    "  " <> bool_var <> " = " <> bool_values <> "\n" <>
+    "  " <> nat_var <> " = " <> nat_values <> "\n" <>
+    "  " <> mode_var <> " = " <> mode_values <> "\n" <>
+    "  " <> dialect_var <> " = " <> dialect_values <> "\n" <>
+    "  " <> prover_var <> " = " <> prover_values <> "\n\n" <>
+    "Options:\n"
+  where
+    choice = enclose "(" ")" . space_implode "|"
+    opt = enclose "[" "]"
+
+    file_var = "FILE"
+    options_var = "OPTIONS"
+
+    file_values = "a file with extension " <> choice [".ftl", ".ftl.tex", ".ftl.en.tex"]
+      <> "; if omitted, read from standard input"
+    bool_values = choice [Param.print_flag True, Param.print_flag False]
+    nat_values = "a natural number"
+    mode_values = choice $ map fst mode_args
+    dialect_values = choice $ map fst dialect_args
+    prover_values = choice $ map Prover.get_name Prover.list
+
+usageInfo :: Bytes -> Bytes
+usageInfo progName = make_bytes $ GetOpt.usageInfo (make_string $ usageHeader progName) options
 
 readArgs :: [String] -> IO ([Instr], Maybe FilePath)
 readArgs args = do
@@ -440,4 +421,4 @@ options = [
     boolOption Nothing unfoldsfParam,
     boolOption Nothing unfoldlowsfParam,
     boolOption Nothing dumpParam
- ]
+  ]

@@ -163,9 +163,9 @@ prover_var = "PROVER"
 textLimits :: [Param.T Int]
 timelimitParam, memorylimitParam, depthlimitParam, checktimeParam, checkdepthParam :: Param.T Int
 textLimits@[timelimitParam, memorylimitParam, depthlimitParam, checktimeParam, checkdepthParam] = [
-    Param.nat "timelimit" (nat_var <> " seconds per prover call") 3,
-    Param.nat "memorylimit" ("maximum " <> nat_var <> " MiB of memory usage per prover call") 2048,
-    Param.nat "depthlimit" (nat_var <> " reasoner loops per goal") 7,
+    Param.nat "timelimit" "seconds per prover call" 3,
+    Param.nat "memorylimit" "maximum MiB of memory usage per prover call" 2048,
+    Param.nat "depthlimit" "reasoner loops per goal" 7,
     Param.nat "checktime" "timelimit for checker's tasks" 1,
     Param.nat "checkdepth" "depthlimit for checker's tasks" 3
   ]
